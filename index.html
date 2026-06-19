@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{min-height:100vh;background:#f9f9fb;font-family:'Plus Jakarta Sans',sans-serif;padding:32px 20px;}
+  .container{max-width:700px;margin:0 auto;}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+  h1{font-size:32px;font-weight:800;color:#0f0f0f;}
+  .date{color:#aaa;font-size:14px;margin-bottom:28px;}
+  .streak-bar{display:flex;gap:12px;margin-bottom:28px;}
+  .streak-card{flex:1;background:#fff;border-radius:16px;padding:18px;border:1px solid #efefef;text-align:center;}
+  .streak-val{font-size:28px;font-weight:800;color:#6c47ff;}
+  .streak-label{font-size:12px;color:#aaa;margin-top:4px;text-transform:uppercase;letter-spacing:1px;}
+  .add-row{display:flex;gap:10px;margin-bottom:24px;}
+  .add-row input{flex:1;padding:13px 16px;border:2px solid #eee;border-radius:12px;font-family:'Plus Jakarta Sans';font-size:15px;outline:none;transition:border 0.2s;}
+  .add-row input:focus{border-color:#6c47ff;}
+  .emoji-pick{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#fff;border:2px solid #eee;border-radius:12px;cursor:pointer;font-size:20px;}
+  .add-btn{padding:13px 22px;background:#6c47ff;color:#fff;border:none;border-radius:12px;font-family:'Plus Jakarta Sans';font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;}
+  .habits{display:flex;flex-direction:column;gap:12px;}
+  .habit{background:#fff;border-radius:18px;padding:18px 20px;border:1px solid #efefef;display:flex;align-items:center;gap:16px;transition:all 0.2s;}
+  .habit.done{background:#f5f0ff;border-color:#d4c5ff;}
+  .habit-icon{font-size:28px;width:44px;text-align:center;}
+  .habit-info{flex:1;}
+  .habit-name{font-size:15px;font-weight:600;color:#0f0f0f;}
+  .habit-streak{font-size:12px;color:#aaa;margin-top:2px;}
+  .week-dots{display:flex;gap:4px;margin-top:8px;}
+  .dot{width:10px;height:10px;border-radius:50%;background:#eee;transition:background 0.3s;}
+  .dot.done{background:#6c47ff;}
+  .dot.today{background:#6c47ff;box-shadow:0 0 0 3px #d4c5ff;}
+  .check-btn{width:36px;height:36px;border-radius:50%;border:2px solid #ddd;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:all 0.2s;flex-shrink:0;}
+  .check-btn.done{background:#6c47ff;border-color:#6c47ff;color:#fff;}
+  .del-btn{background:none;border:none;color:#ddd;cursor:pointer;font-size:18px;padding:4px;border-radius:6px;transition:all 0.2s;}
+  .del-btn:hover{color:#ef4444;background:#fff0f0;}
+  .empty{text-align:center;color:#ccc;padding:60px 0;font-size:15px;}
+  .progress{height:4px;background:#eee;border-radius:2px;margin-bottom:24px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,#6c47ff,#a78bfa);border-radius:2px;transition:width 0.5s ease;}
+  .progress-label{display:flex;justify-content:space-between;font-size:12px;color:#aaa;margin-bottom:8px;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="top">
+    <div>
+      <h1>Habit Tracker</h1>
+      <div class="date" id="dateStr"></div>
+    </div>
+  </div>
+  <div class="streak-bar">
+    <div class="streak-card"><div class="streak-val" id="todayCount">0/0</div><div class="streak-label">Today</div></div>
+    <div class="streak-card"><div class="streak-val" id="bestStreak">0🔥</div><div class="streak-label">Best Streak</div></div>
+    <div class="streak-card"><div class="streak-val" id="totalDone">0</div><div class="streak-label">Total Done</div></div>
+  </div>
+  <div class="progress-label"><span>Today's Progress</span><span id="pct">0%</span></div>
+  <div class="progress"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+  <div class="add-row">
+    <div class="emoji-pick" id="emojiPick" onclick="cycleEmoji()">🎯</div>
+    <input id="habitInput" placeholder="Add a new habit..." onkeydown="if(event.key==='Enter')addHabit()">
+    <button class="add-btn" onclick="addHabit()">+ Add</button>
+  </div>
+  <div class="habits" id="habitList"></div>
+</div>
+<script>
+  const emojis=['🎯','💪','📚','🏃','🧘','💧','🥗','😴','🎨','💻','🎵','✍️','🌿','🚴','🧠'];
+  let emojiIdx=0;
+  const today=new Date().toISOString().split('T')[0];
+  document.getElementById('dateStr').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  let habits=JSON.parse(localStorage.getItem('habits2')||'[]');
+
+  function cycleEmoji(){emojiIdx=(emojiIdx+1)%emojis.length;document.getElementById('emojiPick').textContent=emojis[emojiIdx];}
+
+  function addHabit(){
+    const name=document.getElementById('habitInput').value.trim();
+    if(!name)return;
+    habits.push({id:Date.now(),name,icon:emojis[emojiIdx],completedDates:[],streak:0});
+    document.getElementById('habitInput').value='';
+    save();render();
+  }
+
+  function toggle(id){
+    const h=habits.find(h=>h.id===id);
+    if(!h)return;
+    if(h.completedDates.includes(today)){
+      h.completedDates=h.completedDates.filter(d=>d!==today);
+    } else {
+      h.completedDates.push(today);
+    }
+    updateStreak(h);save();render();
+  }
+
+  function updateStreak(h){
+    let streak=0,d=new Date();
+    while(true){
+      const ds=d.toISOString().split('T')[0];
+      if(h.completedDates.includes(ds)){streak++;d.setDate(d.getDate()-1);}
+      else break;
+    }
+    h.streak=streak;
+  }
+
+  function del(id){habits=habits.filter(h=>h.id!==id);save();render();}
+  function save(){localStorage.setItem('habits2',JSON.stringify(habits));}
+
+  function getWeekDates(){
+    return Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d.toISOString().split('T')[0];});
+  }
+
+  function render(){
+    const list=document.getElementById('habitList');
+    if(!habits.length){list.innerHTML='<div class="empty">No habits yet. Add one above! 🌟</div>';updateStats();return;}
+    const week=getWeekDates();
+    list.innerHTML=habits.map(h=>{
+      const done=h.completedDates.includes(today);
+      const dots=week.map((d,i)=>`<div class="dot ${h.completedDates.includes(d)?'done':''} ${i===6?'today':''}"></div>`).join('');
+      return `<div class="habit ${done?'done':''}">
+        <div class="habit-icon">${h.icon}</div>
+        <div class="habit-info">
+          <div class="habit-name">${h.name}</div>
+          <div class="habit-streak">${h.streak>0?`🔥 ${h.streak} day streak`:'Start your streak today!'}</div>
+          <div class="week-dots">${dots}</div>
+        </div>
+        <button class="check-btn ${done?'done':''}" onclick="toggle(${h.id})">${done?'✓':'○'}</button>
+        <button class="del-btn" onclick="del(${h.id})">×</button>
+      </div>`;
+    }).join('');
+    updateStats();
+  }
+
+  function updateStats(){
+    const total=habits.length;
+    const done=habits.filter(h=>h.completedDates.includes(today)).length;
+    const pct=total?Math.round(done/total*100):0;
+    document.getElementById('todayCount').textContent=`${done}/${total}`;
+    document.getElementById('progFill').style.width=pct+'%';
+    document.getElementById('pct').textContent=pct+'%';
+    const best=habits.reduce((m,h)=>Math.max(m,h.streak),0);
+    document.getElementById('bestStreak').textContent=best+'🔥';
+    const totalDone=habits.reduce((s,h)=>s+h.completedDates.length,0);
+    document.getElementById('totalDone').textContent=totalDone;
+  }
+  render();
+</script>
+</body>
+</html>
